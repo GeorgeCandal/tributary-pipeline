@@ -129,21 +129,22 @@ publicly published SFTP login) are kept out of source control via a
 
 ## Project status
 
-This is an actively developing project. Colorado is complete end-to-end;
-Florida ingestion is in progress.
+Colorado is complete end-to-end. Florida ingestion is complete; its dbt
+transformation layer is the current work in progress.
 
 | State | Ingestion | Staging | Marts | Tests |
 |-------|-----------|---------|-------|-------|
 | **Colorado** | ✅ Full load (3M+ records) | ✅ | ✅ | ✅ |
-| **Florida** | 🚧 In progress (SFTP + parser verified) | ⬜ | ⬜ | ⬜ |
+| **Florida** | ✅ SFTP + fixed-width parse + load | 🚧 | 🚧 | 🚧 |
 
 **Colorado** is a complete vertical slice: paginated API ingestion into a
 `JSONB` landing table, a tested and deduplicated staging view, and a cleaned
 `dim_` marts table — validated at full scale.
 
-**Florida** ingestion is underway: the SFTP connection and the fixed-width
-record parser (79 fields, 1,440-character records) are built and verified
-against live Sunbiz files. The download loop and load step are next.
+**Florida** ingestion is working end-to-end: SFTP download from the public
+Sunbiz endpoint, a fixed-width parser (79 fields, 1,440-character records,
+null-byte handling), and batched loading into a `JSONB` landing table. The dbt
+staging and marts models, following the Colorado pattern, are next.
 
 ---
 
@@ -168,39 +169,36 @@ tributary-pipeline/
 
 ## Running it locally
 
-> Requires PostgreSQL and Python 3.13. Colorado ingestion needs only internet
-> access; Florida needs the public Sunbiz SFTP credentials (published openly by
-> the state).
+> Requires PostgreSQL and Python 3.13.
 
 **1. Clone and set up the environment**
 
 ```bash
 git clone <repo-url>
 cd tributary-pipeline
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
+py -3.13 -m venv .venv            # Windows; use python3 on macOS/Linux
+.venv\Scripts\Activate.ps1        # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
 **2. Create the database**
 
 ```bash
-createdb tributary
+createdb -U postgres tributary
 ```
 
 **3. Configure environment variables**
 
-Create a `.env` file in the project root:
+Copy the example file and fill in your Postgres password:
 
-```
-TRIBUTARY_DB_HOST=localhost
-TRIBUTARY_DB_PORT=5432
-TRIBUTARY_DB_NAME=tributary
-TRIBUTARY_DB_USER=postgres
-TRIBUTARY_DB_PASSWORD=your_password
+```bash
+cp .env.example .env              # then edit .env
 ```
 
 **4. Run ingestion**
+
+Colorado loads 5,000 records by default (set `MAX_RECORDS = None` in
+`ingestion/colorado/load.py` for the full ~3M):
 
 ```bash
 python ingestion/colorado/load.py
@@ -208,10 +206,16 @@ python ingestion/colorado/load.py
 
 **5. Build and test the dbt models**
 
+The repo includes an environment-variable-based dbt profile, so dbt reads the
+same credentials. Set the password in your shell, then build:
+
 ```bash
 cd tributary
-dbt build          # runs and tests all models in dependency order
+$env:TRIBUTARY_DB_PASSWORD="your_password"   # PowerShell; use export on macOS/Linux
+dbt build --profiles-dir .
 ```
+
+`dbt build` runs and tests all models in dependency order.
 
 ---
 

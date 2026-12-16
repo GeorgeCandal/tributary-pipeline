@@ -1,0 +1,12 @@
+tributary:
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('TRIBUTARY_DB_HOST', 'localhost') }}"
+      port: "{{ env_var('TRIBUTARY_DB_PORT', '5432') | int }}"
+      dbname: "{{ env_var('TRIBUTARY_DB_NAME', 'tributary') }}"
+      user: "{{ env_var('TRIBUTARY_DB_USER', 'postgres') }}"
+      pass: "{{ env_var('TRIBUTARY_DB_PASSWORD') }}"
+      schema: public
+      threads: 4
+  target: dev
